@@ -266,7 +266,7 @@ class ESMFoldEmbed(nn.Module):
         residx: T.Optional[torch.Tensor] = None,
         masking_pattern: T.Optional[torch.Tensor] = None,
     ):
-        """First half of original `forward` function to get s_s_0 and s_z_0.
+        """First half of original `forward` function to get trunk-ready embeddings.
 
         Runs a forward pass given input tokens. Use `model.infer` to
         run inference from a sequence.
@@ -286,7 +286,6 @@ class ESMFoldEmbed(nn.Module):
         if mask is None:
             mask = torch.ones_like(aa)
 
-        B = aa.shape[0]
         L = aa.shape[1]
         device = aa.device
 
@@ -310,9 +309,8 @@ class ESMFoldEmbed(nn.Module):
         # Process outputs for trunk input
         esm_s = (self.esm_s_combine.softmax(0).unsqueeze(0) @ esm_s).squeeze(2)
         s_s_0 = self.esm_s_mlp(esm_s)
-        s_z_0 = s_s_0.new_zeros(B, L, L, self.c_z)
         s_s_0 += self.embedding(aa)
-        return s_s_0, s_z_0, aa, residx, mask
+        return s_s_0, aa, residx, mask
 
     @torch.no_grad()
     def infer_embedding(
@@ -356,12 +354,11 @@ class ESMFoldEmbed(nn.Module):
         )
 
         with torch.no_grad():
-            s_s_0, s_z_0, _, residx, mask = self.embed_for_folding_trunk(
+            s_s_0, _, residx, mask = self.embed_for_folding_trunk(
                 aatype, mask, residx, masking_pattern
             )
         return {
             "s": s_s_0,
-            "z": s_z_0,
             "mask": mask,
             "pos": residx,
         }
